@@ -1,11 +1,12 @@
 {
   "expo": {
-    "name": "parental-assist",
+    "name": "Parental Assist",
     "slug": "parental-assist",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#21211F",
     "ios": {
       "supportsTablet": true
     },
