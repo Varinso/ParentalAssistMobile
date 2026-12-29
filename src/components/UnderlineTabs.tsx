@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/tokens';
 
 export interface TabOption<T extends string> {
@@ -12,16 +12,15 @@ interface Props<T extends string> {
   activeKey: T;
   onChange: (key: T) => void;
   gap?: number;
+  scrollable?: boolean;
 }
 
-/**
- * Clean underline tab bar with a smooth spring-sliding active indicator.
- */
 export function UnderlineTabs<T extends string>({
   tabs,
   activeKey,
   onChange,
   gap = 22,
+  scrollable = false,
 }: Props<T>) {
   const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({});
   const indicatorX = useRef(new Animated.Value(0)).current;
@@ -64,7 +63,7 @@ export function UnderlineTabs<T extends string>({
     ]).start();
   }, [activeKey, layouts, indicatorX, indicatorW]);
 
-  return (
+  const content = (
     <View style={[styles.row, { gap }]}>
       {tabs.map((item) => {
         const active = activeKey === item.key;
@@ -92,6 +91,16 @@ export function UnderlineTabs<T extends string>({
       />
     </View>
   );
+
+  if (scrollable) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {content}
+      </ScrollView>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -106,18 +115,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13.5,
     fontWeight: '500',
-    color: colors.inkMuted,
+    color: colors.textSecondary,
   },
   labelActive: {
     fontWeight: '700',
-    color: colors.ink,
+    color: colors.primary,
   },
   indicator: {
     position: 'absolute',
     bottom: 0,
     left: 0,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.ink,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
   },
 });

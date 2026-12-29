@@ -4,6 +4,8 @@ export type TabKey = 'home' | 'discover' | 'care' | 'community' | 'profile';
 
 export type CareSubTab = 'professionals' | 'educators' | 'camps' | 'bookings';
 
+export type DiscoverSubTab = 'schools' | 'videos' | 'resources' | 'events';
+
 export type ModalRoute =
   | { type: 'none' }
   | { type: 'schools'; initialQuery?: string }
@@ -14,7 +16,8 @@ export type ModalRoute =
   | { type: 'hireWizard'; educatorId: string }
   | { type: 'videoPlayer'; videoId: string }
   | { type: 'schoolDetail'; schoolId: string }
-  | { type: 'domainTip'; domainId: string };
+  | { type: 'domainTip'; domainId: string }
+  | { type: 'resourceDetail'; resourceId: string };
 
 export type PrivacyLevel = 'public' | 'pro_only' | 'anonymous';
 
@@ -34,14 +37,50 @@ export type ConditionTag =
   | 'Physical disability'
   | 'Sensory support';
 
+export interface ChildProfile {
+  id: string;
+  name: string;
+  ageLabel: string;
+  dobLabel: string;
+  focusAreas: string[];
+  city: string;
+  avatarInitials: string;
+  avatarBg: string;
+}
+
+export interface ParentProfile {
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  relation: string;
+}
+
+export interface NotificationPrefs {
+  appointments: boolean;
+  communityReplies: boolean;
+  healthCamps: boolean;
+  weeklyTips: boolean;
+}
+
+export interface PrivacyPrefs {
+  defaultPostPrivacy: PrivacyLevel;
+  hidePhoneFromProviders: boolean;
+  allowCommunityMessages: boolean;
+}
+
 export interface DevelopmentDomain {
   id: string;
   labelEn: string;
   labelBn: string;
-  score: number; // out of 10
+  shortLabelEn: string;
+  shortLabelBn: string;
+  score: number; // Wellness check-in indicator (0-10), NOT a medical diagnosis
   color: string;
   softColor: string;
   icon: 'shield' | 'nutrition' | 'heart' | 'brain' | 'speech' | 'routine' | 'social';
+  statusEn: string;
+  statusBn: string;
   tipEn: string;
   tipBn: string;
   recommendedActionEn: string;
@@ -167,6 +206,22 @@ export interface VideoResource {
   saved?: boolean;
 }
 
+export interface DevelopmentGuide {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: string;
+  readTime: string;
+  stage: VideoStage;
+  summaryEn: string;
+  summaryBn: string;
+  checklistEn: string[];
+  checklistBn: string[];
+  accentColor: string;
+  softColor: string;
+  saved?: boolean;
+}
+
 export interface SchoolClinic {
   id: string;
   name: string;
@@ -180,8 +235,8 @@ export interface SchoolClinic {
   verified: boolean;
   rating: number;
   reviewCount: number;
-  mapX: number; // 0..100 normalized coordinates (fallback)
-  mapY: number; // 0..100 normalized coordinates (fallback)
+  mapX: number;
+  mapY: number;
   lat: number;
   lng: number;
   affiliatedProId?: string;
@@ -218,8 +273,13 @@ export interface PlannedEvent {
   titleEn: string;
   titleBn: string;
   dateLabel: string;
+  timeLabel: string;
   location: string;
+  city: string;
   spots: string;
   category: string;
+  descriptionEn: string;
+  descriptionBn: string;
   accentColor: string;
+  rsvped?: boolean;
 }

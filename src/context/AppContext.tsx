@@ -3,34 +3,38 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   BookingRecord,
   CareSubTab,
+  ChildProfile,
   CommunityPost,
   ConditionTag,
   DevelopmentDomain,
+  DevelopmentGuide,
+  DiscoverSubTab,
   Language,
   ModalRoute,
+  NotificationPrefs,
+  ParentProfile,
   PaymentMethod,
+  PlannedEvent,
   PostMedia,
   PrivacyLevel,
+  PrivacyPrefs,
   SavedSchoolSearch,
   TabKey,
   VideoResource,
 } from '../data/types';
 import {
   INITIAL_BOOKINGS,
+  INITIAL_CHILDREN,
   INITIAL_DOMAINS,
+  INITIAL_EVENTS,
+  INITIAL_GUIDES,
+  INITIAL_PARENT,
   INITIAL_POSTS,
   INITIAL_SAVED_SEARCHES,
   INITIAL_VIDEOS,
 } from '../data/mockData';
 
-const STORAGE_KEY = 'parental_assist_state_v1';
-
-interface ChildProfile {
-  name: string;
-  ageLabel: string;
-  city: string;
-  parentName: string;
-}
+const STORAGE_KEY = 'parental_assist_state_v2';
 
 interface ToastState {
   id: number;
@@ -47,26 +51,44 @@ interface AppContextValue {
   toggleLargeText: () => void;
   textScale: number;
 
+  parentProfile: ParentProfile;
+  updateParentProfile: (patch: Partial<ParentProfile>) => void;
+  childrenProfiles: ChildProfile[];
+  activeChildId: string;
+  setActiveChildId: (id: string) => void;
   childProfile: ChildProfile;
-  setChildProfile: (profile: ChildProfile) => void;
+  addChildProfile: (input: { name: string; ageLabel: string; focus: string }) => void;
+
+  notificationPrefs: NotificationPrefs;
+  toggleNotificationPref: (key: keyof NotificationPrefs) => void;
+  privacyPrefs: PrivacyPrefs;
+  updatePrivacyPrefs: (patch: Partial<PrivacyPrefs>) => void;
 
   activeTab: TabKey;
   setActiveTab: (tab: TabKey) => void;
+  discoverSubTab: DiscoverSubTab;
+  setDiscoverSubTab: (sub: DiscoverSubTab) => void;
   careSubTab: CareSubTab;
   setCareSubTab: (sub: CareSubTab) => void;
   modal: ModalRoute;
   setModal: (route: ModalRoute) => void;
 
   domains: DevelopmentDomain[];
+  guides: DevelopmentGuide[];
+  events: PlannedEvent[];
   posts: CommunityPost[];
   bookings: BookingRecord[];
   videos: VideoResource[];
   savedSearches: SavedSchoolSearch[];
+  savedSchoolIds: string[];
+  toggleSaveSchool: (schoolId: string) => void;
+  toggleSaveGuide: (guideId: string) => void;
+  toggleRsvpEvent: (eventId: string) => void;
+
   toast: ToastState | null;
   showToast: (message: string, tone?: 'success' | 'info' | 'warning') => void;
   dismissToast: () => void;
 
-  // Community actions
   addPost: (input: {
     title: string;
     body: string;
@@ -85,7 +107,6 @@ interface AppContextValue {
   toggleSavePost: (postId: string) => void;
   addReply: (postId: string, text: string) => void;
 
-  // Booking & Hiring actions
   createBooking: (input: {
     kind: 'consultation' | 'hire' | 'camp';
     providerId: string;
@@ -99,20 +120,24 @@ interface AppContextValue {
   rescheduleBooking: (bookingId: string, newSlot: string) => void;
   cancelBooking: (bookingId: string) => void;
 
-  // Videos
   toggleSaveVideo: (videoId: string) => void;
   markVideoProgress: (videoId: string, progress: number) => void;
 
-  // Saved school searches
   saveSchoolSearch: (area: string, tags: ConditionTag[]) => void;
   removeSavedSearch: (id: string) => void;
 }
 
-const DEFAULT_CHILD: ChildProfile = {
-  name: 'Ayan',
-  ageLabel: '4 yrs · Early Learning',
-  city: 'Dhanmondi, Dhaka',
-  parentName: 'Tasnia Rahman',
+const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
+  appointments: true,
+  communityReplies: true,
+  healthCamps: true,
+  weeklyTips: false,
+};
+
+const DEFAULT_PRIVACY_PREFS: PrivacyPrefs = {
+  defaultPostPrivacy: 'public',
+  hidePhoneFromProviders: true,
+  allowCommunityMessages: true,
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -121,16 +146,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [language, setLanguageState] = useState<Language>('en');
   const [largeText, setLargeText] = useState(false);
-  const [childProfile, setChildProfileState] = useState<ChildProfile>(DEFAULT_CHILD);
+
+  const [parentProfile, setParentProfile] = useState<ParentProfile>(INITIAL_PARENT);
+  const [childrenProfiles, setChildrenProfiles] = useState<ChildProfile[]>(INITIAL_CHILDREN);
+  const [activeChildId, setActiveChildId] = useState<string>(INITIAL_CHILDREN[0].id);
+
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIF_PREFS);
+  const [privacyPrefs, setPrivacyPrefs] = useState<PrivacyPrefs>(DEFAULT_PRIVACY_PREFS);
+
   const [activeTab, setActiveTab] = useState<TabKey>('home');
+  const [discoverSubTab, setDiscoverSubTab] = useState<DiscoverSubTab>('schools');
   const [careSubTab, setCareSubTab] = useState<CareSubTab>('professionals');
   const [modal, setModal] = useState<ModalRoute>({ type: 'none' });
 
   const [domains] = useState<DevelopmentDomain[]>(INITIAL_DOMAINS);
+  const [guides, setGuides] = useState<DevelopmentGuide[]>(INITIAL_GUIDES);
+  const [events, setEvents] = useState<PlannedEvent[]>(INITIAL_EVENTS);
   const [posts, setPosts] = useState<CommunityPost[]>(INITIAL_POSTS);
   const [bookings, setBookings] = useState<BookingRecord[]>(INITIAL_BOOKINGS);
   const [videos, setVideos] = useState<VideoResource[]>(INITIAL_VIDEOS);
   const [savedSearches, setSavedSearches] = useState<SavedSchoolSearch[]>(INITIAL_SAVED_SEARCHES);
+  const [savedSchoolIds, setSavedSchoolIds] = useState<string[]>(['s1']);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -141,14 +177,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(raw);
           if (parsed.language === 'en' || parsed.language === 'bn') setLanguageState(parsed.language);
           if (typeof parsed.largeText === 'boolean') setLargeText(parsed.largeText);
-          if (parsed.childProfile) setChildProfileState(parsed.childProfile);
+          if (parsed.parentProfile) setParentProfile(parsed.parentProfile);
+          if (Array.isArray(parsed.childrenProfiles) && parsed.childrenProfiles.length > 0) {
+            setChildrenProfiles(parsed.childrenProfiles);
+          }
+          if (typeof parsed.activeChildId === 'string') setActiveChildId(parsed.activeChildId);
+          if (parsed.notificationPrefs) setNotificationPrefs(parsed.notificationPrefs);
+          if (parsed.privacyPrefs) setPrivacyPrefs(parsed.privacyPrefs);
           if (Array.isArray(parsed.posts)) setPosts(parsed.posts);
           if (Array.isArray(parsed.bookings)) setBookings(parsed.bookings);
           if (Array.isArray(parsed.videos)) setVideos(parsed.videos);
+          if (Array.isArray(parsed.guides)) setGuides(parsed.guides);
+          if (Array.isArray(parsed.events)) setEvents(parsed.events);
           if (Array.isArray(parsed.savedSearches)) setSavedSearches(parsed.savedSearches);
+          if (Array.isArray(parsed.savedSchoolIds)) setSavedSchoolIds(parsed.savedSchoolIds);
         }
       } catch {
-        // Fallback to initial mock data cleanly
+        // Fallback silently to initial mock data
       } finally {
         setHydrated(true);
       }
@@ -160,14 +205,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const payload = JSON.stringify({
       language,
       largeText,
-      childProfile,
+      parentProfile,
+      childrenProfiles,
+      activeChildId,
+      notificationPrefs,
+      privacyPrefs,
       posts,
       bookings,
       videos,
+      guides,
+      events,
       savedSearches,
+      savedSchoolIds,
     });
     AsyncStorage.setItem(STORAGE_KEY, payload).catch(() => {});
-  }, [hydrated, language, largeText, childProfile, posts, bookings, videos, savedSearches]);
+  }, [
+    hydrated,
+    language,
+    largeText,
+    parentProfile,
+    childrenProfiles,
+    activeChildId,
+    notificationPrefs,
+    privacyPrefs,
+    posts,
+    bookings,
+    videos,
+    guides,
+    events,
+    savedSearches,
+    savedSchoolIds,
+  ]);
 
   const showToast = useCallback((message: string, tone: 'success' | 'info' | 'warning' = 'success') => {
     const id = Date.now();
@@ -198,15 +266,95 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleLargeText = useCallback(() => {
     setLargeText((prev) => {
       const next = !prev;
-      showToast(next ? 'Large text enabled for easier reading' : 'Standard text size restored', 'info');
+      showToast(next ? 'Larger text enabled' : 'Standard text size restored', 'info');
       return next;
     });
   }, [showToast]);
 
-  const setChildProfile = useCallback(
-    (profile: ChildProfile) => {
-      setChildProfileState(profile);
-      showToast('Profile updated', 'success');
+  const updateParentProfile = useCallback(
+    (patch: Partial<ParentProfile>) => {
+      setParentProfile((prev) => ({ ...prev, ...patch }));
+      showToast('Profile saved locally', 'success');
+    },
+    [showToast]
+  );
+
+  const addChildProfile = useCallback(
+    (input: { name: string; ageLabel: string; focus: string }) => {
+      const cleanName = input.name.trim();
+      if (!cleanName) return;
+      const newChild: ChildProfile = {
+        id: `ch_${Date.now()}`,
+        name: cleanName,
+        ageLabel: input.ageLabel.trim() || 'Early Learning',
+        dobLabel: 'Added locally',
+        focusAreas: input.focus
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        city: parentProfile.city,
+        avatarInitials: cleanName.slice(0, 2).toUpperCase(),
+        avatarBg: '#E2E6FA',
+      };
+      setChildrenProfiles((prev) => [...prev, newChild]);
+      setActiveChildId(newChild.id);
+      showToast(`Added ${cleanName}'s profile`, 'success');
+    },
+    [parentProfile.city, showToast]
+  );
+
+  const toggleNotificationPref = useCallback((key: keyof NotificationPrefs) => {
+    setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const updatePrivacyPrefs = useCallback(
+    (patch: Partial<PrivacyPrefs>) => {
+      setPrivacyPrefs((prev) => ({ ...prev, ...patch }));
+      showToast('Privacy settings updated', 'info');
+    },
+    [showToast]
+  );
+
+  const childProfile = useMemo(
+    () => childrenProfiles.find((c) => c.id === activeChildId) || childrenProfiles[0],
+    [childrenProfiles, activeChildId]
+  );
+
+  const toggleSaveSchool = useCallback(
+    (schoolId: string) => {
+      setSavedSchoolIds((prev) => {
+        const exists = prev.includes(schoolId);
+        showToast(exists ? 'Removed from saved places' : 'School saved', 'info');
+        return exists ? prev.filter((id) => id !== schoolId) : [schoolId, ...prev];
+      });
+    },
+    [showToast]
+  );
+
+  const toggleSaveGuide = useCallback(
+    (guideId: string) => {
+      setGuides((prev) =>
+        prev.map((g) => {
+          if (g.id !== guideId) return g;
+          const next = !g.saved;
+          showToast(next ? 'Guide saved' : 'Guide removed', 'info');
+          return { ...g, saved: next };
+        })
+      );
+    },
+    [showToast]
+  );
+
+  const toggleRsvpEvent = useCallback(
+    (eventId: string) => {
+      setEvents((prev) =>
+        prev.map((ev) => {
+          if (ev.id !== eventId) return ev;
+          const next = !ev.rsvped;
+          showToast(next ? `RSVP confirmed for ${ev.titleEn}` : 'RSVP cancelled', next ? 'success' : 'warning');
+          return { ...ev, rsvped: next };
+        })
+      );
     },
     [showToast]
   );
@@ -223,7 +371,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }) => {
       const newPost: CommunityPost = {
         id: `p_${Date.now()}`,
-        authorName: input.privacy === 'anonymous' ? 'Anonymous Parent' : childProfile.parentName,
+        authorName: input.privacy === 'anonymous' ? 'Anonymous Parent' : parentProfile.name,
         authorBadge: 'You',
         isOwn: true,
         privacy: input.privacy,
@@ -243,7 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPosts((prev) => [newPost, ...prev]);
       showToast('Post shared', 'success');
     },
-    [childProfile.parentName, showToast]
+    [parentProfile.name, showToast]
   );
 
   const updatePost = useCallback(
@@ -261,14 +409,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 tag: input.tag,
                 privacy: input.privacy,
                 media: input.media && input.media.length > 0 ? input.media : undefined,
-                authorName: input.privacy === 'anonymous' ? 'Anonymous Parent' : childProfile.parentName,
+                authorName: input.privacy === 'anonymous' ? 'Anonymous Parent' : parentProfile.name,
               }
             : p
         )
       );
       showToast('Post updated', 'success');
     },
-    [childProfile.parentName, showToast]
+    [parentProfile.name, showToast]
   );
 
   const deletePost = useCallback(
@@ -299,7 +447,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         prev.map((p) => {
           if (p.id !== postId) return p;
           const next = !p.saved;
-          showToast(next ? 'Saved to bookmarks' : 'Removed from bookmarks', 'info');
+          showToast(next ? 'Post saved' : 'Removed from saved', 'info');
           return { ...p, saved: next };
         })
       );
@@ -320,7 +468,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   ...p.replies,
                   {
                     id: `r_${Date.now()}`,
-                    authorName: childProfile.parentName,
+                    authorName: parentProfile.name,
                     authorRole: 'parent',
                     text: text.trim(),
                     createdAt: 'Just now',
@@ -330,9 +478,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : p
         )
       );
-      showToast('Reply added to thread', 'success');
+      showToast('Reply posted', 'success');
     },
-    [childProfile.parentName, showToast]
+    [parentProfile.name, showToast]
   );
 
   const createBooking = useCallback(
@@ -355,9 +503,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setBookings((prev) => [record, ...prev]);
       showToast(
-        input.kind === 'hire'
-          ? `Hiring request sent · ${record.id}`
-          : `Confirmed · Receipt ${record.id}`,
+        input.kind === 'hire' ? `Request sent · ${record.id}` : `Confirmed · ${record.id}`,
         'success'
       );
       return record;
@@ -380,7 +526,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
       );
-      showToast('Booking cancelled (refundable per window)', 'warning');
+      showToast('Booking cancelled', 'warning');
     },
     [showToast]
   );
@@ -391,7 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         prev.map((v) => {
           if (v.id !== videoId) return v;
           const next = !v.saved;
-          showToast(next ? 'Video bookmarked' : 'Bookmark removed', 'info');
+          showToast(next ? 'Video saved' : 'Removed from saved', 'info');
           return { ...v, saved: next };
         })
       );
@@ -438,20 +584,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleLanguage,
       largeText,
       toggleLargeText,
-      textScale: largeText ? 1.14 : 1,
+      textScale: largeText ? 1.13 : 1,
+      parentProfile,
+      updateParentProfile,
+      childrenProfiles,
+      activeChildId,
+      setActiveChildId,
       childProfile,
-      setChildProfile,
+      addChildProfile,
+      notificationPrefs,
+      toggleNotificationPref,
+      privacyPrefs,
+      updatePrivacyPrefs,
       activeTab,
       setActiveTab,
+      discoverSubTab,
+      setDiscoverSubTab,
       careSubTab,
       setCareSubTab,
       modal,
       setModal,
       domains,
+      guides,
+      events,
       posts,
       bookings,
       videos,
       savedSearches,
+      savedSchoolIds,
+      toggleSaveSchool,
+      toggleSaveGuide,
+      toggleRsvpEvent,
       toast,
       showToast,
       dismissToast,
@@ -476,16 +639,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleLanguage,
       largeText,
       toggleLargeText,
+      parentProfile,
+      updateParentProfile,
+      childrenProfiles,
+      activeChildId,
       childProfile,
-      setChildProfile,
+      addChildProfile,
+      notificationPrefs,
+      toggleNotificationPref,
+      privacyPrefs,
+      updatePrivacyPrefs,
       activeTab,
+      discoverSubTab,
       careSubTab,
       modal,
       domains,
+      guides,
+      events,
       posts,
       bookings,
       videos,
       savedSearches,
+      savedSchoolIds,
+      toggleSaveSchool,
+      toggleSaveGuide,
+      toggleRsvpEvent,
       toast,
       showToast,
       dismissToast,

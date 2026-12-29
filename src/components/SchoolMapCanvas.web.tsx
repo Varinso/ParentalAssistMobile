@@ -69,15 +69,15 @@ export function SchoolMapCanvas({ items, selectedId, onSelect }: Props) {
 
       <View pointerEvents="none" style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: colors.obsidian }]} />
+          <View style={[styles.dot, { backgroundColor: colors.primaryDark }]} />
           <Text style={styles.legendText}>Verified</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: colors.inkMuted }]} />
+          <View style={[styles.dot, { backgroundColor: colors.textSecondary }]} />
           <Text style={styles.legendText}>Community</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.dot, { backgroundColor: colors.accent }]} />
+          <View style={[styles.dot, { backgroundColor: colors.primary }]} />
           <Text style={styles.legendText}>Selected</Text>
         </View>
       </View>
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.canvasAlt,
+    backgroundColor: colors.primaryLight,
     position: 'relative',
   },
   legend: {
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.92)',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: radius.xs,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -121,6 +121,6 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 10,
     fontWeight: '600',
-    color: colors.ink,
+    color: colors.text,
   },
 });

@@ -5,38 +5,26 @@ import { colors } from '../theme/tokens';
 
 interface Props {
   size?: number;
-  dark?: boolean;
+  light?: boolean;
   showWordmark?: boolean;
 }
 
-/**
- * Geometric 4-point emblem inspired by the reference design,
- * representing balanced guidance, community, and care.
- */
-export function BrandMark({ size = 26, dark = true, showWordmark = false }: Props) {
-  const fill = dark ? colors.inkOnDark : colors.obsidian;
-  const cutout = dark ? colors.obsidian : colors.canvas;
+export function BrandMark({ size = 28, light = false, showWordmark = false }: Props) {
+  const bg = light ? colors.surface : colors.primary;
+  const fg = light ? colors.primary : colors.surface;
 
   return (
     <View style={styles.row}>
       <Svg width={size} height={size} viewBox="0 0 32 32">
-        <Rect
-          x="6"
-          y="6"
-          width="20"
-          height="20"
-          rx="4"
-          fill={fill}
-          transform="rotate(45 16 16)"
-        />
+        <Rect x="2" y="2" width="28" height="28" rx="9" fill={bg} />
         <Path
-          d="M16 6.5 C16.9 12.2 19.8 15.1 25.5 16 C19.8 16.9 16.9 19.8 16 25.5 C15.1 19.8 12.2 16.9 6.5 16 C12.2 15.1 15.1 12.2 16 6.5 Z"
-          fill={cutout}
+          d="M16 23.2s-6.2-3.9-6.2-8.2a3.7 3.7 0 0 1 6.2-2.7 3.7 3.7 0 0 1 6.2 2.7c0 4.3-6.2 8.2-6.2 8.2z"
+          fill={fg}
         />
       </Svg>
       {showWordmark ? (
-        <Text style={[styles.wordmark, { color: dark ? colors.inkOnDark : colors.ink }]}>
-          parental assist
+        <Text style={[styles.wordmark, { color: light ? colors.surface : colors.text }]}>
+          Parental Assist
         </Text>
       ) : null}
     </View>
@@ -50,8 +38,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   wordmark: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
 });

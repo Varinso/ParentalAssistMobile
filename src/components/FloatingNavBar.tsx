@@ -3,7 +3,7 @@ import { Animated, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from '
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabKey } from '../data/types';
-import { colors } from '../theme/tokens';
+import { colors, radius, shadow } from '../theme/tokens';
 
 interface Props {
   activeTab: TabKey;
@@ -17,16 +17,14 @@ const TABS: Array<{
   label: string;
 }> = [
   { key: 'home', activeIcon: 'home', icon: 'home-outline', label: 'Home' },
-  { key: 'discover', activeIcon: 'compass', icon: 'compass-outline', label: 'Explore' },
-  { key: 'care', activeIcon: 'calendar', icon: 'calendar-outline', label: 'Care' },
+  { key: 'discover', activeIcon: 'compass', icon: 'compass-outline', label: 'Discover' },
+  { key: 'care', activeIcon: 'medkit', icon: 'medkit-outline', label: 'Care' },
   { key: 'community', activeIcon: 'chatbubbles', icon: 'chatbubbles-outline', label: 'Community' },
-  { key: 'profile', activeIcon: 'person', icon: 'person-outline', label: 'Settings' },
+  { key: 'profile', activeIcon: 'person', icon: 'person-outline', label: 'Profile' },
 ];
 
 export function FloatingNavBar({ activeTab, onSelectTab }: Props) {
   const insets = useSafeAreaInsets();
-  const isDarkTab = activeTab === 'profile';
-
   const [barWidth, setBarWidth] = useState(0);
   const indicatorX = useRef(new Animated.Value(0)).current;
   const scales = useRef(TABS.map(() => new Animated.Value(1))).current;
@@ -39,7 +37,7 @@ export function FloatingNavBar({ activeTab, onSelectTab }: Props) {
   useEffect(() => {
     if (!barWidth) return;
     const slotW = barWidth / TABS.length;
-    const targetX = slotW * activeIndex + (slotW - 28) / 2;
+    const targetX = slotW * activeIndex + (slotW - 44) / 2;
 
     Animated.spring(indicatorX, {
       toValue: targetX,
@@ -50,7 +48,7 @@ export function FloatingNavBar({ activeTab, onSelectTab }: Props) {
 
     Animated.sequence([
       Animated.spring(scales[activeIndex], {
-        toValue: 1.14,
+        toValue: 1.12,
         tension: 320,
         friction: 14,
         useNativeDriver: true,
@@ -69,31 +67,19 @@ export function FloatingNavBar({ activeTab, onSelectTab }: Props) {
       onLayout={onBarLayout}
       style={[
         styles.bar,
-        {
-          paddingBottom: Math.max(insets.bottom, 10),
-          backgroundColor: isDarkTab ? colors.obsidian : colors.surface,
-          borderTopColor: isDarkTab ? colors.obsidianLine : colors.border,
-        },
+        shadow.nav,
+        { paddingBottom: Math.max(insets.bottom, 10) },
       ]}
     >
-      {/* Smooth sliding top accent pill */}
       {barWidth > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={[
-            styles.topIndicator,
-            {
-              backgroundColor: isDarkTab ? colors.accent : colors.ink,
-              transform: [{ translateX: indicatorX }],
-            },
-          ]}
+          style={[styles.activePill, { transform: [{ translateX: indicatorX }] }]}
         />
       ) : null}
 
       {TABS.map((item, idx) => {
         const active = activeTab === item.key;
-        const activeColor = isDarkTab ? colors.accent : colors.ink;
-        const inactiveColor = isDarkTab ? colors.inkOnDarkMuted : colors.inkMuted;
         return (
           <Pressable
             key={item.key}
@@ -101,21 +87,16 @@ export function FloatingNavBar({ activeTab, onSelectTab }: Props) {
             style={styles.tabBtn}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            accessibilityLabel={item.label}
           >
-            <Animated.View style={{ transform: [{ scale: scales[idx] }] }}>
+            <Animated.View style={[styles.iconWrap, { transform: [{ scale: scales[idx] }] }]}>
               <Ionicons
                 name={active ? item.activeIcon : item.icon}
                 size={21}
-                color={active ? activeColor : inactiveColor}
+                color={active ? colors.primary : colors.textSecondary}
               />
             </Animated.View>
-            <Text
-              style={[
-                styles.label,
-                { color: active ? (isDarkTab ? colors.inkOnDark : colors.ink) : inactiveColor },
-                active && styles.labelActive,
-              ]}
-            >
+            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {item.label}
             </Text>
           </Pressable>
@@ -130,32 +111,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: 11,
+    paddingTop: 8,
+    backgroundColor: 'rgba(255,255,255,0.96)',
     borderTopWidth: 1,
+    borderTopColor: colors.border,
     width: '100%',
     position: 'relative',
   },
-  topIndicator: {
+  activePill: {
     position: 'absolute',
-    top: 0,
+    top: 7,
     left: 0,
-    width: 28,
-    height: 2.5,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
+    width: 44,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryLight,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 2,
+    gap: 3,
+    paddingVertical: 1,
+  },
+  iconWrap: {
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     fontSize: 10.5,
     fontWeight: '500',
+    color: colors.textSecondary,
   },
   labelActive: {
     fontWeight: '700',
+    color: colors.primaryDark,
   },
 });

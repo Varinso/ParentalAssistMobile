@@ -41,10 +41,10 @@ export function ToastBanner() {
       : 'information-circle';
   const accent =
     toast.tone === 'success'
-      ? colors.accent
+      ? '#6CE0A4'
       : toast.tone === 'warning'
-      ? '#E5B454'
-      : colors.avatarBlue;
+      ? '#FCD34D'
+      : '#93C5FD';
 
   return (
     <Animated.View
@@ -58,12 +58,12 @@ export function ToastBanner() {
         },
       ]}
     >
-      <Pressable onPress={dismissToast} style={[styles.banner, shadow.card]}>
+      <Pressable onPress={dismissToast} style={[styles.banner, shadow.elevated]}>
         <Ionicons name={iconName} size={18} color={accent} />
         <Text style={styles.text} numberOfLines={2}>
           {toast.message}
         </Text>
-        <Ionicons name="close" size={16} color={colors.inkOnDarkMuted} />
+        <Ionicons name="close" size={16} color="rgba(255,255,255,0.65)" />
       </Pressable>
     </Animated.View>
   );
@@ -81,18 +81,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.obsidian,
-    borderWidth: 1,
-    borderColor: colors.obsidianLine,
-    paddingHorizontal: 14,
+    backgroundColor: colors.primaryDark,
+    paddingHorizontal: 15,
     paddingVertical: 11,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     maxWidth: 420,
     width: '100%',
   },
   text: {
     flex: 1,
-    color: colors.inkOnDark,
+    color: colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '600',
   },

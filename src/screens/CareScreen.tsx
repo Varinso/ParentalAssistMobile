@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { Button } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
-import { EDUCATORS, HEALTH_CAMPS, PROFESSIONALS } from '../data/mockData';
+import { CITIES, EDUCATORS, HEALTH_CAMPS, PROFESSIONALS } from '../data/mockData';
 import { CareSubTab } from '../data/types';
 import { colors, radius, shadow } from '../theme/tokens';
 import { StatusChip } from '../components/StatusChip';
@@ -13,6 +15,7 @@ import { FadeSlideView } from '../components/FadeSlideView';
 export function CareScreen() {
   const {
     language,
+    textScale,
     careSubTab,
     setCareSubTab,
     setModal,
@@ -21,7 +24,8 @@ export function CareScreen() {
     createBooking,
   } = useApp();
   const insets = useSafeAreaInsets();
-  const [city, setCity] = useState<'All' | 'Dhaka' | 'Chattogram' | 'Sylhet'>('All');
+  const [city, setCity] = useState<(typeof CITIES)[number]>('All');
+  const [bookingScope, setBookingScope] = useState<'upcoming' | 'history'>('upcoming');
 
   const tabs: Array<{ key: CareSubTab; label: string }> = [
     { key: 'professionals', label: language === 'bn' ? 'ডাক্তার' : 'Doctors' },
@@ -30,113 +34,217 @@ export function CareScreen() {
     { key: 'bookings', label: language === 'bn' ? 'বুকিং' : 'Bookings' },
   ];
 
-  const pros = city === 'All' ? PROFESSIONALS : PROFESSIONALS.filter((p) => p.city === city);
-  const edus = city === 'All' ? EDUCATORS : EDUCATORS.filter((e) => e.city === city);
+  const pros = useMemo(
+    () => (city === 'All' ? PROFESSIONALS : PROFESSIONALS.filter((p) => p.city === city)),
+    [city]
+  );
+  const edus = useMemo(
+    () => (city === 'All' ? EDUCATORS : EDUCATORS.filter((e) => e.city === city)),
+    [city]
+  );
+
+  const scopedBookings = useMemo(
+    () =>
+      bookings.filter((b) =>
+        bookingScope === 'upcoming'
+          ? b.status === 'confirmed' || b.status === 'pending'
+          : b.status === 'completed' || b.status === 'cancelled'
+      ),
+    [bookings, bookingScope]
+  );
 
   return (
-    <View style={[styles.screen, { paddingTop: Math.max(insets.top + 16, 24) }]}>
+    <View style={[styles.screen, { paddingTop: Math.max(insets.top + 14, 22) }]}>
       <View style={styles.top}>
-        <Text style={styles.title}>{language === 'bn' ? 'সেবা ও বুকিং' : 'Care'}</Text>
+        <Text style={[styles.title, { fontSize: 24 * textScale }]}>
+          {language === 'bn' ? 'কেয়ার ও বুকিং' : 'Care'}
+        </Text>
+        <Text style={styles.subtitle}>
+          {language === 'bn'
+            ? 'ভেরিফায়েড বিশেষজ্ঞ, শিক্ষক ও স্বাস্থ্য ক্যাম্প'
+            : 'Verified specialists, educators, camps & bookings'}
+        </Text>
 
-        {/* Smooth sliding underline tabs */}
         <UnderlineTabs
           activeKey={careSubTab}
           onChange={setCareSubTab}
           gap={20}
-          tabs={tabs.map((item) => ({
-            key: item.key,
-            label: `${item.label}${item.key === 'bookings' && bookings.length > 0 ? ` (${bookings.length})` : ''}`,
-          }))}
+          scrollable
+          tabs={tabs}
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <FadeSlideView transitionKey={`${careSubTab}_${city}`} distance={10} duration={200}>
-        {careSubTab === 'professionals' || careSubTab === 'educators' ? (
-          <View style={styles.cityRow}>
-            {(['All', 'Dhaka', 'Chattogram', 'Sylhet'] as const).map((c) => {
-              const active = city === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => setCity(c)}
-                  style={[styles.cityChip, active && styles.cityActive]}
-                >
-                  <Text style={[styles.cityText, active && { color: colors.surface }]}>{c}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-
+      <FadeSlideView transitionKey={`${careSubTab}_${city}_${bookingScope}`} style={{ flex: 1 }} distance={8} duration={200}>
         {careSubTab === 'professionals' ? (
-          <View style={styles.list}>
-            {pros.map((pro) => (
-              <Pressable
-                key={pro.id}
-                onPress={() => setModal({ type: 'bookingWizard', professionalId: pro.id })}
-                style={[styles.card, shadow.card]}
-              >
-                <View style={[styles.avatar, { backgroundColor: pro.accentColor }]}>
-                  <Text style={styles.avatarText}>{pro.avatarInitials}</Text>
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={styles.nameLine}>
-                    <Text style={styles.name}>{pro.name}</Text>
-                    <Ionicons name="checkmark-circle" size={14} color={colors.verified} />
+          <FlashList
+            data={pros}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityRow}>
+                {CITIES.map((c) => {
+                  const active = city === c;
+                  return (
+                    <Pressable
+                      key={c}
+                      onPress={() => setCity(c)}
+                      style={[styles.cityChip, active && styles.cityChipActive]}
+                    >
+                      <Text style={[styles.cityText, active && { color: colors.textOnPrimary }]}>{c}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            }
+            renderItem={({ item: pro }) => (
+              <View style={[styles.card, shadow.card]}>
+                <View style={styles.cardTop}>
+                  <View style={[styles.avatar, { backgroundColor: pro.accentColor }]}>
+                    <Text style={styles.avatarText}>{pro.avatarInitials}</Text>
                   </View>
-                  <Text style={styles.meta}>{language === 'bn' ? pro.roleBn : pro.roleEn}</Text>
-                  <Text style={styles.sub}>
-                    {pro.city} · ৳{pro.feeBdt} · {pro.rating.toFixed(1)}★
-                  </Text>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={styles.nameLine}>
+                      <Text style={[styles.name, { fontSize: 15.5 * textScale }]} numberOfLines={1}>
+                        {pro.name}
+                      </Text>
+                      <Ionicons name="shield-checkmark" size={15} color={colors.success} />
+                    </View>
+                    <Text style={styles.role}>
+                      {language === 'bn' ? pro.roleBn : pro.roleEn}
+                    </Text>
+                    <Text style={styles.meta}>
+                      {pro.hospital} · {pro.city}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.actionText}>Book</Text>
-              </Pressable>
-            ))}
-          </View>
+
+                <View style={styles.chipWrap}>
+                  <StatusChip label={pro.specialty} tone="info" />
+                  <StatusChip label={`★ ${pro.rating.toFixed(1)} (${pro.reviewCount})`} tone="verified" />
+                  {pro.onlineAvailable ? <StatusChip label="Online" tone="primary" /> : null}
+                  {pro.offlineAvailable ? <StatusChip label="In-person" tone="community" /> : null}
+                </View>
+
+                <View style={styles.cardFooter}>
+                  <View>
+                    <Text style={styles.fee}>৳{pro.feeBdt}</Text>
+                    <Text style={styles.slotHint}>Next: {pro.nextSlot}</Text>
+                  </View>
+                  <Button
+                    mode="contained"
+                    onPress={() => setModal({ type: 'bookingWizard', professionalId: pro.id })}
+                    style={styles.bookBtn}
+                    compact
+                  >
+                    {language === 'bn' ? 'বুক করুন' : 'Book slot'}
+                  </Button>
+                </View>
+              </View>
+            )}
+          />
         ) : null}
 
         {careSubTab === 'educators' ? (
-          <View style={styles.list}>
-            {edus.map((edu) => (
-              <Pressable
-                key={edu.id}
-                onPress={() => setModal({ type: 'hireWizard', educatorId: edu.id })}
-                style={[styles.card, shadow.card]}
-              >
-                <View style={[styles.avatar, { backgroundColor: edu.accentColor }]}>
-                  <Text style={styles.avatarText}>{edu.avatarInitials}</Text>
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={styles.nameLine}>
-                    <Text style={styles.name}>{edu.name}</Text>
-                    <Ionicons name="checkmark-circle" size={14} color={colors.verified} />
-                  </View>
-                  <Text style={styles.meta}>{language === 'bn' ? edu.titleBn : edu.titleEn}</Text>
-                  <Text style={styles.sub}>
-                    {edu.area} · ৳{edu.hourlyBdt}/hr
+          <FlashList
+            data={edus}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              <View style={{ gap: 10, marginBottom: 12 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityRow}>
+                  {CITIES.map((c) => {
+                    const active = city === c;
+                    return (
+                      <Pressable
+                        key={c}
+                        onPress={() => setCity(c)}
+                        style={[styles.cityChip, active && styles.cityChipActive]}
+                      >
+                        <Text style={[styles.cityText, active && { color: colors.textOnPrimary }]}>{c}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                <View style={styles.trustBanner}>
+                  <Ionicons name="shield-checkmark-outline" size={17} color={colors.success} />
+                  <Text style={styles.trustText}>
+                    Identity, training, and reference verified before listing.
                   </Text>
                 </View>
-                <Text style={styles.actionText}>Hire</Text>
-              </Pressable>
-            ))}
-          </View>
+              </View>
+            }
+            renderItem={({ item: edu }) => (
+              <View style={[styles.card, shadow.card]}>
+                <View style={styles.cardTop}>
+                  <View style={[styles.avatar, { backgroundColor: edu.accentColor }]}>
+                    <Text style={styles.avatarText}>{edu.avatarInitials}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={styles.nameLine}>
+                      <Text style={[styles.name, { fontSize: 15.5 * textScale }]}>{edu.name}</Text>
+                      <Ionicons name="shield-checkmark" size={15} color={colors.success} />
+                    </View>
+                    <Text style={styles.role}>
+                      {language === 'bn' ? edu.titleBn : edu.titleEn}
+                    </Text>
+                    <Text style={styles.meta}>
+                      {edu.area}, {edu.city} · {edu.experienceYears} yrs · ★ {edu.rating.toFixed(1)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.chipWrap}>
+                  {edu.conditions.map((c) => (
+                    <StatusChip key={c} label={c} tone="community" />
+                  ))}
+                </View>
+
+                <View style={styles.cardFooter}>
+                  <View>
+                    <Text style={styles.fee}>৳{edu.hourlyBdt}/hr · ৳{edu.monthlyBdt}/mo</Text>
+                    <Text style={styles.slotHint}>{edu.availability}</Text>
+                  </View>
+                  <Button
+                    mode="contained"
+                    onPress={() => setModal({ type: 'hireWizard', educatorId: edu.id })}
+                    style={styles.bookBtn}
+                    compact
+                  >
+                    {language === 'bn' ? 'নিয়োগ' : 'Request'}
+                  </Button>
+                </View>
+              </View>
+            )}
+          />
         ) : null}
 
         {careSubTab === 'camps' ? (
-          <View style={styles.list}>
-            {HEALTH_CAMPS.map((camp) => (
-              <View key={camp.id} style={[styles.campCard, shadow.card]}>
-                <View style={{ gap: 4 }}>
-                  <Text style={styles.campDate}>
-                    {camp.dateLabel} · {camp.timeLabel}
-                  </Text>
-                  <Text style={styles.name}>{language === 'bn' ? camp.titleBn : camp.titleEn}</Text>
-                  <Text style={styles.meta}>{camp.venue}</Text>
+          <FlashList
+            data={HEALTH_CAMPS}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item: camp }) => (
+              <View style={[styles.card, shadow.card]}>
+                <View style={styles.campTop}>
+                  <StatusChip label={`${camp.city} · ${camp.dateLabel}`} tone="info" />
+                  <Text style={styles.fee}>৳{camp.feeBdt}</Text>
                 </View>
-                <View style={styles.campFooter}>
-                  <Text style={styles.price}>৳{camp.feeBdt} · {camp.seatsLeft} seats left</Text>
-                  <Pressable
+                <Text style={styles.name}>
+                  {language === 'bn' ? camp.titleBn : camp.titleEn}
+                </Text>
+                <Text style={styles.meta}>
+                  {camp.venue} · {camp.timeLabel}
+                </Text>
+                <Text style={styles.partner}>Partner: {camp.partner}</Text>
+                <View style={styles.chipWrap}>
+                  {camp.services.map((srv) => (
+                    <StatusChip key={srv} label={srv} tone="verified" />
+                  ))}
+                </View>
+                <View style={styles.cardFooter}>
+                  <Text style={styles.slotHint}>{camp.seatsLeft} seats left</Text>
+                  <Button
+                    mode="contained"
                     onPress={() =>
                       createBooking({
                         kind: 'camp',
@@ -150,60 +258,112 @@ export function CareScreen() {
                       })
                     }
                     style={styles.bookBtn}
+                    compact
                   >
-                    <Text style={styles.bookBtnText}>Reserve</Text>
-                  </Pressable>
+                    {language === 'bn' ? 'আসন বুক' : 'Reserve'}
+                  </Button>
                 </View>
               </View>
-            ))}
-          </View>
+            )}
+          />
         ) : null}
 
         {careSubTab === 'bookings' ? (
-          <View style={styles.list}>
-            {bookings.length === 0 ? (
-              <Text style={styles.emptyText}>No bookings yet.</Text>
-            ) : (
-              bookings.map((b) => (
-                <View key={b.id} style={[styles.campCard, shadow.card]}>
-                  <View style={styles.campFooterNoTop}>
-                    <StatusChip
-                      label={b.status === 'confirmed' ? 'Confirmed' : b.status === 'pending' ? 'Pending' : 'Cancelled'}
-                      tone={b.status === 'confirmed' ? 'confirmed' : b.status === 'pending' ? 'pending' : 'cancelled'}
-                    />
-                    <Text style={styles.idText}>{b.id}</Text>
-                  </View>
-                  <View style={{ gap: 2 }}>
-                    <Text style={styles.name}>{b.providerName}</Text>
-                    <Text style={styles.meta}>{b.slotLabel} · {b.mode} · ৳{b.amountBdt}</Text>
-                  </View>
-                  {b.status !== 'cancelled' ? (
-                    <View style={styles.bookingBtns}>
-                      {b.kind === 'consultation' ? (
-                        <Pressable
-                          onPress={() =>
-                            setModal({
-                              type: 'bookingWizard',
-                              professionalId: b.providerId,
-                              rescheduleBookingId: b.id,
-                            })
-                          }
-                        >
-                          <Text style={styles.linkAction}>Reschedule</Text>
-                        </Pressable>
-                      ) : null}
-                      <Pressable onPress={() => cancelBooking(b.id)}>
-                        <Text style={styles.cancelAction}>Cancel</Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
+          <FlashList
+            data={scopedBookings}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            ListHeaderComponent={
+              <View style={styles.scopeRow}>
+                {[
+                  { key: 'upcoming' as const, label: language === 'bn' ? 'আসন্ন' : 'Upcoming' },
+                  { key: 'history' as const, label: language === 'bn' ? 'ইতিহাস' : 'History' },
+                ].map((s) => {
+                  const active = bookingScope === s.key;
+                  return (
+                    <Pressable
+                      key={s.key}
+                      onPress={() => setBookingScope(s.key)}
+                      style={[styles.scopeBtn, active && styles.scopeBtnActive]}
+                    >
+                      <Text style={[styles.scopeText, active && styles.scopeTextActive]}>{s.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            }
+            renderItem={({ item: b }) => (
+              <View style={[styles.card, shadow.card]}>
+                <View style={styles.campTop}>
+                  <StatusChip
+                    label={
+                      b.status === 'confirmed'
+                        ? 'Confirmed'
+                        : b.status === 'pending'
+                        ? 'Pending'
+                        : b.status === 'completed'
+                        ? 'Completed'
+                        : 'Cancelled'
+                    }
+                    tone={
+                      b.status === 'confirmed' || b.status === 'completed'
+                        ? 'confirmed'
+                        : b.status === 'pending'
+                        ? 'pending'
+                        : 'cancelled'
+                    }
+                  />
+                  <Text style={styles.idText}>{b.id}</Text>
                 </View>
-              ))
+                <Text style={styles.name}>{b.providerName}</Text>
+                <Text style={styles.meta}>{b.subtitle}</Text>
+                <Text style={styles.bookingDetail}>
+                  {b.slotLabel} · {b.mode} · ৳{b.amountBdt} ({b.paymentMethod})
+                </Text>
+
+                {b.status === 'confirmed' || b.status === 'pending' ? (
+                  <View style={styles.bookingActions}>
+                    {b.kind === 'consultation' ? (
+                      <Button
+                        mode="outlined"
+                        compact
+                        onPress={() =>
+                          setModal({
+                            type: 'bookingWizard',
+                            professionalId: b.providerId,
+                            rescheduleBookingId: b.id,
+                          })
+                        }
+                        style={{ borderRadius: radius.sm }}
+                      >
+                        Reschedule
+                      </Button>
+                    ) : null}
+                    <Button
+                      mode="text"
+                      compact
+                      textColor={colors.danger}
+                      onPress={() => cancelBooking(b.id)}
+                    >
+                      Cancel
+                    </Button>
+                  </View>
+                ) : null}
+              </View>
             )}
-          </View>
+            ListEmptyComponent={
+              <View style={styles.emptyBox}>
+                <Ionicons name="calendar-outline" size={28} color={colors.textTertiary} />
+                <Text style={styles.emptyText}>
+                  {bookingScope === 'upcoming'
+                    ? 'No upcoming appointments yet.'
+                    : 'No past bookings yet.'}
+                </Text>
+              </View>
+            }
+          />
         ) : null}
-        </FadeSlideView>
-      </ScrollView>
+      </FadeSlideView>
     </View>
   );
 }
@@ -211,92 +371,91 @@ export function CareScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.background,
   },
   top: {
-    paddingHorizontal: 22,
+    paddingHorizontal: 18,
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    gap: 6,
   },
   title: {
-    fontSize: 28,
     fontWeight: '700',
-    color: colors.ink,
-    letterSpacing: -0.6,
-    marginBottom: 14,
+    color: colors.text,
+    letterSpacing: -0.4,
   },
-  tabs: {
-    flexDirection: 'row',
-    gap: 20,
+  subtitle: {
+    fontSize: 12.5,
+    color: colors.textSecondary,
+    marginBottom: 8,
   },
-  tabItem: {
-    gap: 9,
-  },
-  tabText: {
-    fontSize: 13.5,
-    fontWeight: '500',
-    color: colors.inkMuted,
-  },
-  tabTextActive: {
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  underline: {
-    height: 2,
-    backgroundColor: colors.ink,
-    borderRadius: 1,
-  },
-  underlineSpace: {
-    height: 2,
-  },
-  content: {
-    paddingHorizontal: 22,
-    paddingTop: 18,
-    paddingBottom: 28,
+  listContent: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 24,
   },
   cityRow: {
-    flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   cityChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: radius.pill,
-    backgroundColor: colors.canvasAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  cityActive: {
-    backgroundColor: colors.obsidian,
+  cityChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   cityText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: colors.inkSoft,
+    color: colors.textSecondary,
   },
-  list: {
-    gap: 12,
-  },
-  card: {
+  trustBanner: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.successBg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+  },
+  trustText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.success,
+  },
+  card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 16,
-    gap: 14,
+    padding: 15,
+    gap: 9,
+    marginBottom: 12,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
-    color: colors.ink,
+    color: colors.primaryDark,
   },
   nameLine: {
     flexDirection: 'row',
@@ -304,90 +463,104 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   name: {
-    fontSize: 15.5,
-    fontWeight: '600',
-    color: colors.ink,
+    fontWeight: '700',
+    color: colors.text,
+    flexShrink: 1,
+  },
+  role: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.primaryDark,
   },
   meta: {
-    fontSize: 13,
-    color: colors.inkMuted,
-  },
-  sub: {
     fontSize: 12.5,
-    color: colors.inkSoft,
-    marginTop: 2,
+    color: colors.textSecondary,
   },
-  actionText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  campCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 18,
-    gap: 12,
-  },
-  campDate: {
+  partner: {
     fontSize: 12,
-    fontWeight: '600',
-    color: colors.accentText,
+    fontWeight: '500',
+    color: colors.textSecondary,
   },
-  campFooter: {
+  chipWrap: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  cardFooter: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 12,
+    justifyContent: 'space-between',
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: colors.canvas,
+    borderTopColor: colors.border,
   },
-  campFooterNoTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  fee: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: colors.text,
   },
-  price: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.inkSoft,
+  slotHint: {
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    marginTop: 1,
   },
   bookBtn: {
-    backgroundColor: colors.obsidian,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.xs,
+    borderRadius: radius.sm,
   },
-  bookBtnText: {
-    fontSize: 12.5,
+  campTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  scopeRow: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceMuted,
+    padding: 4,
+    borderRadius: radius.pill,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  scopeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: radius.pill,
+  },
+  scopeBtnActive: {
+    backgroundColor: colors.surface,
+  },
+  scopeText: {
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.surface,
+    color: colors.textSecondary,
+  },
+  scopeTextActive: {
+    color: colors.primaryDark,
   },
   idText: {
     fontSize: 12,
-    color: colors.inkMuted,
     fontWeight: '600',
+    color: colors.textSecondary,
   },
-  bookingBtns: {
+  bookingDetail: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: colors.text,
+  },
+  bookingActions: {
     flexDirection: 'row',
-    gap: 18,
-    paddingTop: 6,
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 4,
   },
-  linkAction: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  cancelAction: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.danger,
+  emptyBox: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    gap: 8,
   },
   emptyText: {
-    fontSize: 14,
-    color: colors.inkMuted,
-    textAlign: 'center',
-    marginTop: 40,
+    fontSize: 13.5,
+    color: colors.textSecondary,
   },
 });

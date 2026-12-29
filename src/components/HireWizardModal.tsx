@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button, TextInput } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { EDUCATORS } from '../data/mockData';
 import { PaymentMethod } from '../data/types';
 import { colors, radius } from '../theme/tokens';
 import { useApp } from '../context/AppContext';
 import { StatusChip } from './StatusChip';
+import { AppBottomSheet } from './AppBottomSheet';
 
 export function HireWizardModal() {
   const { modal, setModal, createBooking, setCareSubTab, setActiveTab } = useApp();
@@ -44,149 +46,96 @@ export function HireWizardModal() {
   };
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.topPanel}>
-            <View style={styles.header}>
-              <Pressable onPress={close} style={styles.backBtn}>
-                <Ionicons name="arrow-back" size={18} color={colors.ink} />
-              </Pressable>
-              <StatusChip label="BG Checked" tone="verified" />
-            </View>
-            <Text style={styles.name}>{edu.name}</Text>
-            <Text style={styles.sub}>{edu.titleEn} · {edu.area}</Text>
+    <AppBottomSheet
+      visible
+      onClose={close}
+      title={edu.name}
+      subtitle={`${edu.titleEn} · ${edu.area}`}
+      headerRight={<StatusChip label="BG Verified" tone="verified" />}
+    >
+      {doneId ? (
+        <View style={styles.doneBox}>
+          <View style={styles.check}>
+            <Ionicons name="checkmark" size={28} color={colors.success} />
           </View>
-
-          <View style={styles.body}>
-            {doneId ? (
-              <View style={styles.doneBox}>
-                <View style={styles.check}>
-                  <Ionicons name="checkmark" size={28} color={colors.surface} />
-                </View>
-                <Text style={styles.doneTitle}>Request submitted ({doneId})</Text>
-                <Text style={styles.doneSub}>
-                  Status: Pending · {edu.name} will confirm interview timing before payment is captured.
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    close();
-                    setCareSubTab('bookings');
-                    setActiveTab('care');
-                  }}
-                  style={styles.primaryBtn}
-                >
-                  <Text style={styles.primaryBtnText}>Track in My Bookings</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={{ gap: 12 }}>
-                <Text style={styles.label}>Hiring option</Text>
-                <View style={styles.planRow}>
-                  <Pressable
-                    onPress={() => setPlan('Hourly')}
-                    style={[styles.planCard, plan === 'Hourly' && styles.planActive]}
-                  >
-                    <Text style={[styles.planTitle, plan === 'Hourly' && { color: colors.inkOnDarkMuted }]}>Hourly</Text>
-                    <Text style={[styles.planPrice, plan === 'Hourly' && { color: colors.surface }]}>৳{edu.hourlyBdt}/hr</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setPlan('Monthly')}
-                    style={[styles.planCard, plan === 'Monthly' && styles.planActive]}
-                  >
-                    <Text style={[styles.planTitle, plan === 'Monthly' && { color: colors.inkOnDarkMuted }]}>Monthly</Text>
-                    <Text style={[styles.planPrice, plan === 'Monthly' && { color: colors.surface }]}>৳{edu.monthlyBdt}/mo</Text>
-                  </Pressable>
-                </View>
-
-                <Text style={styles.label}>Support notes (optional)</Text>
-                <TextInput
-                  value={note}
-                  onChangeText={setNote}
-                  placeholder="e.g., 4 yrs, sensory-friendly afternoon tutoring"
-                  placeholderTextColor={colors.inkMuted}
-                  style={styles.input}
-                />
-
-                <Text style={styles.label}>Preferred payment rail</Text>
-                <View style={styles.payRow}>
-                  {(['bKash', 'Nagad', 'Card'] as PaymentMethod[]).map((m) => (
-                    <Pressable
-                      key={m}
-                      onPress={() => setPayment(m)}
-                      style={[styles.payChip, payment === m && styles.planActive]}
-                    >
-                      <Text style={[styles.payText, payment === m && { color: colors.surface }]}>{m}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-
-                <Pressable onPress={handleRequest} style={styles.primaryBtn}>
-                  <Text style={styles.primaryBtnText}>Send hire request · ৳{price}</Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
+          <Text style={styles.doneTitle}>Request sent ({doneId})</Text>
+          <Text style={styles.doneSub}>
+            Status: Pending · {edu.name} will confirm interview timing before any payment.
+          </Text>
+          <Button
+            mode="contained"
+            onPress={() => {
+              close();
+              setCareSubTab('bookings');
+              setActiveTab('care');
+            }}
+            style={styles.primaryBtn}
+          >
+            Track in Bookings
+          </Button>
         </View>
-      </View>
-    </Modal>
+      ) : (
+        <View style={styles.body}>
+          <Text style={styles.label}>Hiring option</Text>
+          <View style={styles.planRow}>
+            <Pressable
+              onPress={() => setPlan('Hourly')}
+              style={[styles.planCard, plan === 'Hourly' && styles.planActive]}
+            >
+              <Text style={[styles.planTitle, plan === 'Hourly' && { color: '#DBEAFE' }]}>Hourly</Text>
+              <Text style={[styles.planPrice, plan === 'Hourly' && { color: colors.textOnPrimary }]}>
+                ৳{edu.hourlyBdt}/hr
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setPlan('Monthly')}
+              style={[styles.planCard, plan === 'Monthly' && styles.planActive]}
+            >
+              <Text style={[styles.planTitle, plan === 'Monthly' && { color: '#DBEAFE' }]}>Monthly</Text>
+              <Text style={[styles.planPrice, plan === 'Monthly' && { color: colors.textOnPrimary }]}>
+                ৳{edu.monthlyBdt}/mo
+              </Text>
+            </Pressable>
+          </View>
+
+          <TextInput
+            mode="outlined"
+            label="Support notes (optional)"
+            placeholder="e.g., Afternoon speech & sensory play"
+            value={note}
+            onChangeText={setNote}
+          />
+
+          <Text style={styles.label}>Preferred payment rail</Text>
+          <View style={styles.payRow}>
+            {(['bKash', 'Nagad', 'Card'] as PaymentMethod[]).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setPayment(m)}
+                style={[styles.payChip, payment === m && styles.planActive]}
+              >
+                <Text style={[styles.payText, payment === m && { color: colors.textOnPrimary }]}>{m}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Button mode="contained" onPress={handleRequest} style={styles.primaryBtn}>
+            Send request · ৳{price}
+          </Button>
+        </View>
+      )}
+    </AppBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(18,18,16,0.58)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.canvas,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    overflow: 'hidden',
-  },
-  topPanel: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 16,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.xs,
-    backgroundColor: colors.canvasAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  sub: {
-    fontSize: 13,
-    color: colors.inkMuted,
-    marginTop: 2,
-  },
   body: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: 20,
-    paddingBottom: 28,
+    gap: 12,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.inkSoft,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
   },
   planRow: {
     flexDirection: 'row',
@@ -194,36 +143,26 @@ const styles = StyleSheet.create({
   },
   planCard: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 13,
   },
   planActive: {
-    backgroundColor: colors.obsidian,
-    borderColor: colors.obsidian,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   planTitle: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.inkMuted,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   planPrice: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.ink,
-    marginTop: 3,
-  },
-  input: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: colors.ink,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: 2,
   },
   payRow: {
     flexDirection: 'row',
@@ -233,52 +172,43 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 10,
-    borderRadius: radius.xs,
-    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
   payText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: colors.ink,
+    fontWeight: '700',
+    color: colors.text,
   },
   primaryBtn: {
-    marginTop: 6,
-    backgroundColor: colors.accent,
+    marginTop: 4,
     borderRadius: radius.sm,
-    paddingVertical: 15,
-    alignItems: 'center',
     width: '100%',
-  },
-  primaryBtnText: {
-    color: colors.surface,
-    fontSize: 14.5,
-    fontWeight: '800',
   },
   doneBox: {
     alignItems: 'center',
-    paddingVertical: 10,
-    gap: 8,
+    gap: 10,
+    paddingVertical: 8,
   },
   check: {
     width: 56,
     height: 56,
-    borderRadius: radius.sm,
-    backgroundColor: colors.obsidian,
+    borderRadius: 28,
+    backgroundColor: colors.successBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   doneTitle: {
     fontSize: 19,
-    fontWeight: '800',
-    color: colors.ink,
+    fontWeight: '700',
+    color: colors.text,
   },
   doneSub: {
     fontSize: 13,
-    color: colors.inkSoft,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 19,
-    marginBottom: 8,
   },
 });

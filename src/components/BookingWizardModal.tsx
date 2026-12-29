@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { PROFESSIONALS } from '../data/mockData';
 import { BookingRecord, PaymentMethod } from '../data/types';
 import { colors, radius } from '../theme/tokens';
 import { useApp } from '../context/AppContext';
 import { StatusChip } from './StatusChip';
+import { AppBottomSheet } from './AppBottomSheet';
 
 export function BookingWizardModal() {
   const { modal, setModal, createBooking, rescheduleBooking, setActiveTab, setCareSubTab } = useApp();
@@ -53,237 +55,197 @@ export function BookingWizardModal() {
   };
 
   return (
-    <Modal transparent animationType="slide" visible onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.topPanel}>
-            <View style={styles.header}>
-              <Pressable onPress={close} style={styles.backIcon}>
-                <Ionicons name="arrow-back" size={18} color={colors.ink} />
-              </Pressable>
-              <StatusChip label={isReschedule ? 'Reschedule' : `Step ${step} of 4`} tone="verified" />
-            </View>
-            <Text style={styles.title}>{pro.name}</Text>
-            <Text style={styles.sub}>{pro.roleEn} · {pro.hospital}</Text>
-            {!isReschedule ? (
-              <View style={styles.stepRow}>
-                {[1, 2, 3, 4].map((num) => (
-                  <View key={num} style={[styles.stepDot, step >= num && styles.stepDotActive]} />
-                ))}
-              </View>
-            ) : null}
+    <AppBottomSheet
+      visible
+      onClose={close}
+      title={pro.name}
+      subtitle={`${pro.roleEn} · ${pro.hospital}`}
+      headerRight={
+        <StatusChip
+          label={isReschedule ? 'Reschedule' : `Step ${step}/4`}
+          tone="info"
+        />
+      }
+    >
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+        {!isReschedule ? (
+          <View style={styles.stepRow}>
+            {[1, 2, 3, 4].map((num) => (
+              <View key={num} style={[styles.stepDot, step >= num && styles.stepDotActive]} />
+            ))}
           </View>
+        ) : null}
 
-          <ScrollView style={styles.bodySheet} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-            {step === 1 ? (
-              <View style={styles.block}>
-                <Text style={styles.sectionTitle}>Choose consultation mode</Text>
-                <Text style={styles.bio}>{pro.bioEn}</Text>
-                <View style={styles.optionRow}>
-                  {pro.onlineAvailable ? (
-                    <Pressable
-                      onPress={() => setMode('Online')}
-                      style={[styles.modeCard, mode === 'Online' && styles.modeActive]}
-                    >
-                      <Ionicons name="videocam-outline" size={19} color={mode === 'Online' ? colors.surface : colors.ink} />
-                      <Text style={[styles.modeText, mode === 'Online' && { color: colors.surface }]}>Online video</Text>
-                      <Text style={[styles.modeSub, mode === 'Online' && { color: colors.inkOnDarkMuted }]}>Low-bandwidth ready</Text>
-                    </Pressable>
-                  ) : null}
-                  {pro.offlineAvailable ? (
-                    <Pressable
-                      onPress={() => setMode('In-person')}
-                      style={[styles.modeCard, mode === 'In-person' && styles.modeActive]}
-                    >
-                      <Ionicons name="location-outline" size={19} color={mode === 'In-person' ? colors.surface : colors.ink} />
-                      <Text style={[styles.modeText, mode === 'In-person' && { color: colors.surface }]}>In-person</Text>
-                      <Text style={[styles.modeSub, mode === 'In-person' && { color: colors.inkOnDarkMuted }]}>{pro.city} clinic</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                <Pressable onPress={() => setStep(2)} style={styles.primaryBtn}>
-                  <Text style={styles.primaryBtnText}>Choose time slot</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {step === 2 ? (
-              <View style={styles.block}>
-                <Text style={styles.sectionTitle}>{isReschedule ? 'Pick a new time slot' : 'Pick an available slot'}</Text>
-                <View style={styles.slotGrid}>
-                  {pro.slots.map((s) => {
-                    const active = slot === s;
-                    return (
-                      <Pressable
-                        key={s}
-                        onPress={() => setSlot(s)}
-                        style={[styles.slotChip, active && styles.slotActive]}
-                      >
-                        <Text style={[styles.slotText, active && { color: colors.surface }]}>{s}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Pressable onPress={() => (isReschedule ? handleConfirm() : setStep(3))} style={styles.primaryBtn}>
-                  <Text style={styles.primaryBtnText}>
-                    {isReschedule ? 'Confirm new time' : 'Continue to payment'}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {step === 3 ? (
-              <View style={styles.block}>
-                <Text style={styles.sectionTitle}>Payment summary (BDT)</Text>
-                <View style={styles.summaryBox}>
-                  <View style={styles.summaryLine}>
-                    <Text style={styles.sumLabel}>Consultation ({mode})</Text>
-                    <Text style={styles.sumValue}>৳{pro.feeBdt}</Text>
-                  </View>
-                  <View style={styles.summaryLine}>
-                    <Text style={styles.sumLabel}>Time slot</Text>
-                    <Text style={styles.sumValue}>{slot}</Text>
-                  </View>
-                  <View style={styles.divider} />
-                  <View style={styles.summaryLine}>
-                    <Text style={styles.sumTotalLabel}>Total payable</Text>
-                    <Text style={styles.sumTotalValue}>৳{pro.feeBdt}</Text>
-                  </View>
-                </View>
-
-                <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Payment method (Sandbox)</Text>
-                <View style={styles.payRow}>
-                  {(['bKash', 'Nagad', 'Card'] as PaymentMethod[]).map((m) => {
-                    const active = payment === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => setPayment(m)}
-                        style={[styles.payChip, active && styles.modeActive]}
-                      >
-                        <Text style={[styles.payText, active ? { color: colors.surface } : { color: colors.ink }]}>
-                          {m}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Pressable onPress={handleConfirm} style={styles.primaryBtn}>
-                  <Text style={styles.primaryBtnText}>Confirm & pay ৳{pro.feeBdt}</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {step === 4 && receipt ? (
-              <View style={styles.receiptBox}>
-                <View style={styles.checkCircle}>
-                  <Ionicons name="checkmark" size={30} color={colors.surface} />
-                </View>
-                <Text style={styles.receiptTitle}>Booking confirmed</Text>
-                <Text style={styles.receiptSub}>Receipt ID: {receipt.id}</Text>
-                <View style={styles.receiptDetails}>
-                  <Text style={styles.receiptRow}>Slot: {receipt.slotLabel}</Text>
-                  <Text style={styles.receiptRow}>Mode: {receipt.mode}</Text>
-                  <Text style={styles.receiptRow}>Paid via: {receipt.paymentMethod} · ৳{receipt.amountBdt}</Text>
-                  <Text style={styles.receiptHint}>You can reschedule or cancel anytime in My Bookings.</Text>
-                </View>
+        {step === 1 ? (
+          <View style={styles.block}>
+            <StatusChip label={`Verified · ${pro.licenseId}`} tone="verified" icon="shield-checkmark" />
+            <Text style={styles.bio}>{pro.bioEn}</Text>
+            <Text style={styles.label}>Consultation mode</Text>
+            <View style={styles.optionRow}>
+              {pro.onlineAvailable ? (
                 <Pressable
-                  onPress={() => {
-                    close();
-                    setCareSubTab('bookings');
-                    setActiveTab('care');
-                  }}
-                  style={styles.primaryBtn}
+                  onPress={() => setMode('Online')}
+                  style={[styles.modeCard, mode === 'Online' && styles.modeActive]}
                 >
-                  <Text style={styles.primaryBtnText}>View in My Bookings</Text>
+                  <Ionicons
+                    name="videocam-outline"
+                    size={20}
+                    color={mode === 'Online' ? colors.textOnPrimary : colors.primary}
+                  />
+                  <Text style={[styles.modeText, mode === 'Online' && { color: colors.textOnPrimary }]}>Online video</Text>
+                  <Text style={[styles.modeSub, mode === 'Online' && { color: '#DBEAFE' }]}>Low-bandwidth</Text>
                 </Pressable>
+              ) : null}
+              {pro.offlineAvailable ? (
+                <Pressable
+                  onPress={() => setMode('In-person')}
+                  style={[styles.modeCard, mode === 'In-person' && styles.modeActive]}
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={20}
+                    color={mode === 'In-person' ? colors.textOnPrimary : colors.primary}
+                  />
+                  <Text style={[styles.modeText, mode === 'In-person' && { color: colors.textOnPrimary }]}>In-person</Text>
+                  <Text style={[styles.modeSub, mode === 'In-person' && { color: '#DBEAFE' }]}>{pro.city}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Button mode="contained" onPress={() => setStep(2)} style={styles.primaryBtn}>
+              Choose time slot
+            </Button>
+          </View>
+        ) : null}
+
+        {step === 2 ? (
+          <View style={styles.block}>
+            <Text style={styles.label}>{isReschedule ? 'Pick a new time slot' : 'Available slots'}</Text>
+            <View style={styles.slotGrid}>
+              {pro.slots.map((s) => {
+                const active = slot === s;
+                return (
+                  <Pressable
+                    key={s}
+                    onPress={() => setSlot(s)}
+                    style={[styles.slotChip, active && styles.slotActive]}
+                  >
+                    <Text style={[styles.slotText, active && { color: colors.textOnPrimary }]}>{s}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Button
+              mode="contained"
+              onPress={() => (isReschedule ? handleConfirm() : setStep(3))}
+              style={styles.primaryBtn}
+            >
+              {isReschedule ? 'Confirm new time' : 'Continue to payment'}
+            </Button>
+          </View>
+        ) : null}
+
+        {step === 3 ? (
+          <View style={styles.block}>
+            <View style={styles.summaryBox}>
+              <View style={styles.sumLine}>
+                <Text style={styles.sumLabel}>Consultation ({mode})</Text>
+                <Text style={styles.sumVal}>৳{pro.feeBdt}</Text>
               </View>
-            ) : null}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+              <View style={styles.sumLine}>
+                <Text style={styles.sumLabel}>Time slot</Text>
+                <Text style={styles.sumVal}>{slot}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.sumLine}>
+                <Text style={styles.sumTotalLabel}>Total (BDT)</Text>
+                <Text style={styles.sumTotalVal}>৳{pro.feeBdt}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.label}>Payment method (demo sandbox)</Text>
+            <View style={styles.payRow}>
+              {(['bKash', 'Nagad', 'Card'] as PaymentMethod[]).map((m) => {
+                const active = payment === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => setPayment(m)}
+                    style={[styles.payChip, active && styles.modeActive]}
+                  >
+                    <Text style={[styles.payText, active ? { color: colors.textOnPrimary } : { color: colors.text }]}>
+                      {m}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Button mode="contained" onPress={handleConfirm} style={styles.primaryBtn}>
+              Confirm booking · ৳{pro.feeBdt}
+            </Button>
+          </View>
+        ) : null}
+
+        {step === 4 && receipt ? (
+          <View style={styles.receiptBox}>
+            <View style={styles.checkCircle}>
+              <Ionicons name="checkmark" size={28} color={colors.success} />
+            </View>
+            <Text style={styles.receiptTitle}>Booking confirmed</Text>
+            <Text style={styles.receiptSub}>Receipt ID: {receipt.id}</Text>
+            <View style={styles.summaryBox}>
+              <Text style={styles.receiptRow}>Slot: {receipt.slotLabel}</Text>
+              <Text style={styles.receiptRow}>Mode: {receipt.mode}</Text>
+              <Text style={styles.receiptRow}>Payment: {receipt.paymentMethod} · ৳{receipt.amountBdt}</Text>
+            </View>
+            <Button
+              mode="contained"
+              onPress={() => {
+                close();
+                setCareSubTab('bookings');
+                setActiveTab('care');
+              }}
+              style={[styles.primaryBtn, { width: '100%' }]}
+            >
+              View in Bookings
+            </Button>
+          </View>
+        ) : null}
+      </ScrollView>
+    </AppBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(18,18,16,0.58)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.canvas,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    maxHeight: '90%',
-    overflow: 'hidden',
-  },
-  topPanel: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 16,
-    backgroundColor: colors.canvas,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  backIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.xs,
-    backgroundColor: colors.canvasAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.ink,
-    letterSpacing: -0.3,
-  },
-  sub: {
-    fontSize: 13,
-    color: colors.inkMuted,
-    marginTop: 2,
+  body: {
+    gap: 14,
+    paddingBottom: 6,
   },
   stepRow: {
     flexDirection: 'row',
     gap: 6,
-    marginTop: 14,
   },
   stepDot: {
     flex: 1,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.borderStrong,
+    backgroundColor: colors.border,
   },
   stepDotActive: {
-    backgroundColor: colors.accent,
-  },
-  bodySheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    backgroundColor: colors.primary,
   },
   block: {
     gap: 12,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.ink,
-  },
   bio: {
+    fontSize: 13.5,
+    color: colors.textSecondary,
+    lineHeight: 20,
+  },
+  label: {
     fontSize: 13,
-    color: colors.inkSoft,
-    lineHeight: 19,
+    fontWeight: '700',
+    color: colors.text,
   },
   optionRow: {
     flexDirection: 'row',
@@ -291,25 +253,25 @@ const styles = StyleSheet.create({
   },
   modeCard: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 13,
     gap: 4,
   },
   modeActive: {
-    backgroundColor: colors.obsidian,
-    borderColor: colors.obsidian,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   modeText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.ink,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.text,
   },
   modeSub: {
     fontSize: 11,
-    color: colors.inkMuted,
+    color: colors.textSecondary,
   },
   slotGrid: {
     flexDirection: 'row',
@@ -318,55 +280,55 @@ const styles = StyleSheet.create({
   },
   slotChip: {
     paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: radius.xs,
-    backgroundColor: colors.surface,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
   slotActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   slotText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.text,
   },
   summaryBox: {
-    backgroundColor: colors.surface,
+    width: '100%',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.sm,
     padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 8,
+    gap: 7,
   },
-  summaryLine: {
+  sumLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   sumLabel: {
     fontSize: 13,
-    color: colors.inkMuted,
+    color: colors.textSecondary,
   },
-  sumValue: {
+  sumVal: {
     fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
+    fontWeight: '600',
+    color: colors.text,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
+    marginVertical: 2,
   },
   sumTotalLabel: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: colors.ink,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
   },
-  sumTotalValue: {
+  sumTotalVal: {
     fontSize: 16,
-    fontWeight: '800',
-    color: colors.ink,
+    fontWeight: '700',
+    color: colors.primaryDark,
   },
   payRow: {
     flexDirection: 'row',
@@ -376,71 +338,45 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: 11,
-    borderRadius: radius.xs,
-    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
   payText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   primaryBtn: {
-    marginTop: 8,
-    backgroundColor: colors.accent,
     borderRadius: radius.sm,
-    paddingVertical: 15,
-    alignItems: 'center',
-    width: '100%',
-  },
-  primaryBtnText: {
-    color: colors.surface,
-    fontSize: 14.5,
-    fontWeight: '800',
+    marginTop: 4,
   },
   receiptBox: {
     alignItems: 'center',
-    paddingVertical: 8,
+    gap: 10,
+    paddingVertical: 6,
   },
   checkCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: radius.sm,
-    backgroundColor: colors.obsidian,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.successBg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
   receiptTitle: {
-    fontSize: 21,
-    fontWeight: '800',
-    color: colors.ink,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.text,
   },
   receiptSub: {
     fontSize: 12.5,
-    fontWeight: '700',
-    color: colors.inkMuted,
-    marginTop: 4,
-  },
-  receiptDetails: {
-    width: '100%',
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 6,
-    marginTop: 14,
-    marginBottom: 8,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   receiptRow: {
     fontSize: 13,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  receiptHint: {
-    fontSize: 12,
-    color: colors.inkMuted,
-    marginTop: 4,
+    fontWeight: '500',
+    color: colors.text,
   },
 });
